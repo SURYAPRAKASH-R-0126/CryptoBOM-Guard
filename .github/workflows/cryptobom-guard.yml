@@ -1,0 +1,73 @@
+name: CryptoBOM-Guard Full Pipeline
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  cryptobom-guard:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.23"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Python CycloneDX validator
+        run: python -m pip install "cyclonedx-python-lib[json-validation]"
+
+      - name: Build and run Rust + Tree-sitter multi-language & binary scanner
+        run: |
+          cargo build --release --manifest-path scanner-rs/Cargo.toml
+          ./scanner-rs/target/release/cryptobom-scanner --target samples --output cbom-rust.json --owners samples/microservices/owners.json --data-years 10
+
+      - name: Build and run Go passive TLS fingerprinter (PCAP)
+        run: |
+          cd tls-sniffer-go
+          go build -o tls-sniffer .
+          ./tls-sniffer --pcap ../samples/network/legacy_tls12.pcap --merge ../cbom-rust.json --output ../cbom-full.json --data-years 10
+
+      - name: Validate CycloneDX 1.6 CBOM
+        run: python validate.py cbom-full.json
+
+      - name: Generate remediation plan & auto-remediation patches
+        run: |
+          python suggest.py --cbom cbom-full.json --markdown REMEDIATION.md
+          python remediate.py --cbom cbom-full.json --target samples --out-dir remediations
+
+      - name: Build React + D3.js Crypto-Agility Dashboard
+        run: |
+          mkdir -p dashboard-ui/public
+          cp cbom-full.json dashboard-ui/public/cbom.json
+          cd dashboard-ui && npm ci && npm run build
+
+      - name: Upload CBOM, remediation patches, and dashboard
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cryptobom-guard-artifacts
+          path: |
+            cbom-full.json
+            REMEDIATION.md
+            remediations/
+            dashboard-ui/dist/
+
+      - name: Enforce CI/CD Policy Gate
+        run: python gate.py --cbom cbom-full.json

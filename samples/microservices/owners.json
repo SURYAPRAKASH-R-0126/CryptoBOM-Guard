@@ -1,0 +1,8 @@
+{
+  "services": {
+    "payment-service": { "owner": "payments-team@example.local", "tier": "Tier-0" },
+    "auth-service":    { "owner": "identity-team@example.local", "tier": "Tier-0" },
+    "legacy-agent":    { "owner": "platform-ops@example.local",  "tier": "Tier-1" },
+    "samples":         { "owner": "appsec-team@example.local",   "tier": "Tier-2" }
+  }
+}

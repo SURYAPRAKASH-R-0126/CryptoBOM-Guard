@@ -1,0 +1,16 @@
+# Build artifacts & caches
+scanner-rs/target/
+tls-sniffer-go/tls-sniffer.exe
+tls-sniffer-go/.go-cache/
+dashboard-ui/node_modules/
+dashboard-ui/dist/
+__pycache__/
+*.pyc
+
+# Generated local reports (keep sample inputs & schemas tracked)
+cbom.json
+cbom-rust.json
+cbom-full.json
+dashboard.html
+REMEDIATION.md
+remediations/
