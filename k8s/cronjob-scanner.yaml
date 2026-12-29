@@ -1,0 +1,43 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: cryptobom-scheduled-scan
+  namespace: cryptobom-guard
+spec:
+  schedule: "0 2 * * *" # Daily at 02:00 UTC
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          restartPolicy: OnFailure
+          containers:
+            - name: scanner
+              image: ghcr.io/suryaprakash-r-0126/cryptobom-guard:latest
+              command:
+                - /bin/sh
+                - -c
+                - |
+                  cryptobom-scanner --target /scan --output /out/cbom-rust.json --owners /config/owners.json --data-years 10 && \
+                  python /app/validate.py /out/cbom-rust.json && \
+                  python /app/suggest.py --cbom /out/cbom-rust.json --markdown /out/REMEDIATION.md && \
+                  python /app/remediate.py --cbom /out/cbom-rust.json --target /scan --out-dir /out/remediations && \
+                  python /app/gate.py --cbom /out/cbom-rust.json
+              volumeMounts:
+                - name: scan-target
+                  mountPath: /scan
+                  readOnly: true
+                - name: owners-config
+                  mountPath: /config
+                  readOnly: true
+                - name: reports
+                  mountPath: /out
+          volumes:
+            - name: scan-target
+              persistentVolumeClaim:
+                claimName: cryptobom-source-pvc
+            - name: owners-config
+              configMap:
+                name: cryptobom-owners
+            - name: reports
+              emptyDir: {}

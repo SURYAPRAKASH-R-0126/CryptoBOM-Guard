@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: cryptobom-guard
+  labels:
+    app.kubernetes.io/name: cryptobom-guard
+    security.cryptobom.io/domain: post-quantum-governance

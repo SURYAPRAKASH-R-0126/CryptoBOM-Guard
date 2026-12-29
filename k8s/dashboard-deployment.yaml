@@ -1,0 +1,44 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cryptobom-dashboard
+  namespace: cryptobom-guard
+  labels:
+    app: cryptobom-dashboard
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: cryptobom-dashboard
+  template:
+    metadata:
+      labels:
+        app: cryptobom-dashboard
+    spec:
+      containers:
+        - name: dashboard
+          image: ghcr.io/suryaprakash-r-0126/cryptobom-guard:latest
+          command: ["python", "-m", "http.server", "8080", "--directory", "/app/dashboard-dist"]
+          ports:
+            - containerPort: 8080
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "64Mi"
+            limits:
+              cpu: "200m"
+              memory: "128Mi"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: cryptobom-dashboard
+  namespace: cryptobom-guard
+spec:
+  selector:
+    app: cryptobom-dashboard
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8080
+  type: ClusterIP

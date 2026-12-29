@@ -6,6 +6,7 @@ import pathlib
 import re
 import sys
 import urllib.error
+import urllib.parse
 import urllib.request
 
 from suggest import get_fix, prop_map
@@ -244,35 +245,81 @@ def open_github_pr(repo: str, token: str, head: str, base: str, title: str, body
         sys.exit(1)
 
 
+def open_gitlab_mr(
+    gitlab_url: str,
+    project_id: str,
+    token: str,
+    source_branch: str,
+    target_branch: str,
+    title: str,
+    description: str,
+) -> str:
+    """Open a real GitLab Merge Request via the REST v4 API using Python stdlib."""
+    encoded_id = urllib.parse.quote(project_id, safe="")
+    url = f"{gitlab_url.rstrip('/')}/api/v4/projects/{encoded_id}/merge_requests"
+    payload = json.dumps({
+        "source_branch": source_branch,
+        "target_branch": target_branch,
+        "title": title,
+        "description": description,
+        "remove_source_branch": False,
+    }).encode("utf-8")
+    req = urllib.request.Request(
+        url,
+        data=payload,
+        method="POST",
+        headers={
+            "PRIVATE-TOKEN": token,
+            "Content-Type": "application/json",
+            "User-Agent": "CryptoBOM-Guard-Bot/0.4.0",
+        },
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+            mr_url = data.get("web_url", "")
+            print(f"GitLab Merge Request created: {mr_url}")
+            return mr_url
+    except urllib.error.HTTPError as exc:
+        detail = exc.read().decode("utf-8", errors="replace")
+        print(f"GitLab MR API error ({exc.code}): {detail}", file=sys.stderr)
+        sys.exit(1)
+
+
 def main() -> None:
-    parser = argparse.ArgumentParser(description="CryptoBOM-Guard Auto-Remediation Bot & PR generator")
+    parser = argparse.ArgumentParser(description="CryptoBOM-Guard Auto-Remediation Bot & GitHub/GitLab PR/MR generator")
     parser.add_argument("--cbom", default="cbom-full.json", help="Input CycloneDX CBOM JSON path")
     parser.add_argument("--target", default="samples", help="Root directory containing source/config files")
     parser.add_argument("--out-dir", default="remediations", help="Directory to save .patch files and PR_BODY.md")
     parser.add_argument("--apply", action="store_true", help="Apply patches in-place (default: dry-run patch files only)")
-    parser.add_argument("--open-pr", action="store_true", help="Open a GitHub Pull Request via API")
+    parser.add_argument("--open-pr", action="store_true", help="Open a GitHub Pull Request via REST API")
+    parser.add_argument("--open-mr", action="store_true", help="Open a GitLab Merge Request via REST v4 API")
     parser.add_argument("--repo", default=os.environ.get("GITHUB_REPOSITORY", ""), help="GitHub repo (owner/name)")
-    parser.add_argument("--head", default="cryptobom/pqc-remediation", help="PR head branch")
-    parser.add_argument("--base", default="main", help="PR base branch")
+    parser.add_argument("--gitlab-url", default=os.environ.get("CI_SERVER_URL", "https://gitlab.com"), help="GitLab server base URL")
+    parser.add_argument("--gitlab-project", default=os.environ.get("CI_PROJECT_PATH", ""), help="GitLab project ID or namespace/project")
+    parser.add_argument("--head", default="cryptobom/pqc-remediation", help="PR/MR source branch")
+    parser.add_argument("--base", default="main", help="PR/MR target branch")
     args = parser.parse_args()
 
     out_dir = pathlib.Path(args.out_dir)
     generate_remediations(pathlib.Path(args.cbom), pathlib.Path(args.target), out_dir, apply_in_place=args.apply)
 
+    title = "chore(security): remediate weak crypto & enable hybrid X25519+ML-KEM-768"
     if args.open_pr:
         token = os.environ.get("GITHUB_TOKEN", "")
         if not token or not args.repo:
-            print("To open a live PR, set GITHUB_TOKEN and pass --repo owner/name (or GITHUB_REPOSITORY).", file=sys.stderr)
+            print("To open a live GitHub PR, set GITHUB_TOKEN and pass --repo owner/name (or GITHUB_REPOSITORY).", file=sys.stderr)
             sys.exit(1)
         body = (out_dir / "PR_BODY.md").read_text(encoding="utf-8")
-        open_github_pr(
-            args.repo,
-            token,
-            args.head,
-            args.base,
-            "chore(security): remediate weak crypto & enable hybrid X25519+ML-KEM-768",
-            body,
-        )
+        open_github_pr(args.repo, token, args.head, args.base, title, body)
+
+    if args.open_mr:
+        token = os.environ.get("GITLAB_TOKEN", "")
+        if not token or not args.gitlab_project:
+            print("To open a live GitLab MR, set GITLAB_TOKEN and pass --gitlab-project namespace/project (or CI_PROJECT_PATH).", file=sys.stderr)
+            sys.exit(1)
+        body = (out_dir / "PR_BODY.md").read_text(encoding="utf-8")
+        open_gitlab_mr(args.gitlab_url, args.gitlab_project, token, args.head, args.base, title, body)
 
 
 if __name__ == "__main__":

@@ -48,6 +48,13 @@ const SIGNATURES: &[ByteSig] = &[
     ByteSig { name: "rsa", primitive: "pke", quantum_vulnerable: true, base_score: 70, bytes: b"RSA_generate_key", note: "OpenSSL RSA_generate_key symbol found in binary" },
     ByteSig { name: "tlsv1.0", primitive: "tls", quantum_vulnerable: false, base_score: 70, bytes: b"TLSv1_method", note: "OpenSSL TLSv1_method symbol found in binary" },
     ByteSig { name: "sslv3", primitive: "tls", quantum_vulnerable: false, base_score: 85, bytes: b"SSLv3_method", note: "OpenSSL SSLv3_method symbol found in binary" },
+    // Go compiled stdlib crypto package symbols (observed in real Go ELF binaries)
+    ByteSig { name: "md5", primitive: "hash", quantum_vulnerable: false, base_score: 60, bytes: b"crypto/md5.", note: "Go crypto/md5 symbol found in binary" },
+    ByteSig { name: "sha1", primitive: "hash", quantum_vulnerable: false, base_score: 60, bytes: b"crypto/sha1.", note: "Go crypto/sha1 symbol found in binary" },
+    ByteSig { name: "des", primitive: "block-cipher", quantum_vulnerable: false, base_score: 70, bytes: b"crypto/des.", note: "Go crypto/des symbol found in binary" },
+    ByteSig { name: "rc4", primitive: "stream-cipher", quantum_vulnerable: false, base_score: 75, bytes: b"crypto/rc4.", note: "Go crypto/rc4 symbol found in binary" },
+    ByteSig { name: "rsa", primitive: "pke", quantum_vulnerable: true, base_score: 70, bytes: b"crypto/rsa.", note: "Go crypto/rsa symbol found in binary" },
+    ByteSig { name: "ecc", primitive: "unknown", quantum_vulnerable: true, base_score: 70, bytes: b"crypto/ecdsa.", note: "Go crypto/ecdsa symbol found in binary" },
 ];
 
 pub fn is_binary_candidate(path: &Path) -> bool {

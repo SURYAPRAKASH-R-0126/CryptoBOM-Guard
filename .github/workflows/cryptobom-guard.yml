@@ -4,6 +4,8 @@ on:
   push:
     branches: [main]
   pull_request:
+  schedule:
+    - cron: "0 2 * * *" # Daily automated scan at 02:00 UTC
 
 jobs:
   cryptobom-guard:
@@ -32,6 +34,12 @@ jobs:
 
       - name: Install Python CycloneDX validator
         run: python -m pip install "cyclonedx-python-lib[json-validation]"
+
+      - name: Build real Go Linux ELF binary & container layer sample
+        run: |
+          cd samples/real-binary
+          GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -o legacy_demo.elf main.go
+          tar -cf real_container_layer.tar legacy_demo.elf
 
       - name: Build and run Rust + Tree-sitter multi-language & binary scanner
         run: |

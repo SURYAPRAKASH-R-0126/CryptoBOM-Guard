@@ -14,3 +14,5 @@ cbom-full.json
 dashboard.html
 REMEDIATION.md
 remediations/
+samples/real-binary/*.elf
+samples/real-binary/*.tar

@@ -40,11 +40,22 @@ cd D:\Project-1\tls-sniffer-go
 .\tls-sniffer.exe --live "\Device\NPF_Loopback" --duration 15 --merge ..\cbom-rust.json --output ..\cbom-full.json
 ```
 
-To open a live GitHub Pull Request with the generated hybrid PQC patches:
+To open a live GitHub Pull Request or GitLab Merge Request with the generated hybrid PQC patches:
 
 ```powershell
+# GitHub Pull Request
 $env:GITHUB_TOKEN = "<your-token>"
 python remediate.py --cbom cbom-full.json --target samples --open-pr --repo "<owner>/<repo>"
+
+# GitLab Merge Request
+$env:GITLAB_TOKEN = "<your-token>"
+python remediate.py --cbom cbom-full.json --target samples --open-mr --gitlab-project "<group>/<project>"
+```
+
+To deploy scheduled scanning & the dashboard in **Kubernetes** (after building & pushing `Dockerfile`):
+
+```powershell
+kubectl apply -f k8s/
 ```
 
 ## Project 2 Requirement Coverage
@@ -52,13 +63,14 @@ python remediate.py --cbom cbom-full.json --target samples --open-pr --repo "<ow
 | Infotact Project 2 Requirement | Implementation |
 | --- | --- |
 | Multi-Layer AST Scanner (**Rust + Tree-sitter**: Py, Java, Go, C++) | `scanner-rs/src/ast_scan.rs` |
-| Binary & Docker Layer Signature Engine (AES S-box, RSA/ECC OIDs, OpenSSL symbols) | `scanner-rs/src/binary.rs` |
+| Binary & Docker Layer Signature Engine (AES S-box, RSA/ECC OIDs, OpenSSL + Go ELF symbols) | `scanner-rs/src/binary.rs`, `samples/real-binary/` |
 | Passive TLS Fingerprinter (**Go + Npcap / `wpcap.dll`** & PCAP) | `tls-sniffer-go/` (`tls_parse.go`, `pcap.go`, `live_windows.go`) |
 | CycloneDX 1.6 CBOM Generator (assets, owners, Tier-0/1/2, `dependencies`) | `scanner-rs/src/cbom.rs`, `tls-sniffer-go/cbom.go` |
 | Strict CycloneDX 1.6 Schema Validation | `validate.py` |
 | Quantum Risk Scoring (HNDL retention sensitivity + key size penalty) | `scanner-rs/src/cbom.rs`, `tls-sniffer-go/cbom.go` |
-| Auto-Remediation Bot (`.patch` diffs + hybrid `X25519+ML-KEM-768` + GitHub PR API) | `remediate.py`, `remediations/` |
-| CI/CD Policy Gate (CLI + GitHub Actions workflow) | `gate.py`, `.github/workflows/cryptobom-guard.yml` |
+| Auto-Remediation Bot (`.patch` diffs + hybrid `X25519+ML-KEM-768` + **GitHub PR & GitLab MR API**) | `remediate.py`, `remediations/` |
+| CI/CD Policy Gate (CLI + GitHub Actions workflow + **nightly cron**) | `gate.py`, `.github/workflows/cryptobom-guard.yml` |
+| Container & **Kubernetes** Deployment (multi-stage `Dockerfile`, `CronJob`, Dashboard `Deployment`) | `Dockerfile`, `k8s/` |
 | Crypto-Agility Dashboard (**React + D3.js**: graph, Tier-0, Quantum Readiness Score) | `dashboard-ui/` |
 
 ## Honest Engineering Notes
