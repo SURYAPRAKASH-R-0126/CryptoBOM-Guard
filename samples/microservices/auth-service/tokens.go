@@ -14,6 +14,6 @@ func LegacyTokenSetup(key []byte) error {
 	_ = sha1.New()
 	_, _ = rc4.NewCipher(key)
 	_, err := rsa.GenerateKey(rand.Reader, 1024)
-	_ = tls.Config{MinVersion: tls.VersionTLS10}
+	_ = tls.Config{MinVersion: tls.VersionTLS13}
 	return err
 }
